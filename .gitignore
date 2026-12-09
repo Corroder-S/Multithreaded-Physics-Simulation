@@ -23,7 +23,7 @@ x86/
 [Aa][Rr][Mm]/
 [Aa][Rr][Mm]64/
 bld/
-[Bb]in/
+/[Bb]in/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
@@ -48,5 +48,6 @@ vcpkg_installed/
 # Autoriser les bibliothèques et DLLs précompilées de ThirdParty
 !ThirdParty/**/*.lib
 !ThirdParty/**/*.dll
+!ThirdParty/**/bin/
 !ThirdParty/**/*.a
 !ThirdParty/**/*.so
