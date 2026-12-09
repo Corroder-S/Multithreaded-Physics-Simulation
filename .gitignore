@@ -42,5 +42,11 @@ bld/
 *.exp
 *.idb
 
-# --- Gestionnaires de paquets (si utilisés) ---
+# --- Gestionnaires de paquets ---
 vcpkg_installed/
+
+# Autoriser les bibliothèques et DLLs précompilées de ThirdParty
+!ThirdParty/**/*.lib
+!ThirdParty/**/*.dll
+!ThirdParty/**/*.a
+!ThirdParty/**/*.so
