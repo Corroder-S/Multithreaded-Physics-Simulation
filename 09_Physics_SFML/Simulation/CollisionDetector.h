@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "../Common/UniformGrid.h"
+#include "Common/UniformGrid.h"
 #include "PhysicsTypes.h"
 
 using namespace std;

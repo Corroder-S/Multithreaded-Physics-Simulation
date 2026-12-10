@@ -4,9 +4,9 @@
 #include <cstdlib>
 #include <iostream>
 
-#include "../Common/HardwareInfo.h"
-#include "../Common/Profiler.h"
-#include "../Common/ScreenCapture.h"
+#include "Common/HardwareInfo.h"
+#include "Common/Profiler.h"
+#include "Common/ScreenCapture.h"
 
 PhysicsWindow::PhysicsWindow(const PhysicsAppSettings& _settings)
 	: settings(_settings),

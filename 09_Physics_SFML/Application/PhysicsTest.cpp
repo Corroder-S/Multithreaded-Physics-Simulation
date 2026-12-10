@@ -3,9 +3,9 @@
 #include <cstdlib>
 #include <iostream>
 
-#include "../Common/HardwareInfo.h"
-#include "../Common/Profiler.h"
-#include "../Common/SfmlHud.h"
+#include "Common/HardwareInfo.h"
+#include "Common/Profiler.h"
+#include "Common/SfmlHud.h"
 #include "Simulation/PhysicsWorld.h"
 
 PhysicsTest::PhysicsTest(const PhysicsAppSettings& _settings)

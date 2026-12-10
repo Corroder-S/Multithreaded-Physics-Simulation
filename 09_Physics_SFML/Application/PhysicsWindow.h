@@ -5,8 +5,8 @@
 #include <chrono>
 #include <string>
 
-#include "../Common/SfmlHud.h"
-#include "../Common/TraceRecorder.h"
+#include "Common/SfmlHud.h"
+#include "Common/TraceRecorder.h"
 #include "Rendu/BodyRenderer.h"
 #include "PhysicsAppSettings.h"
 #include "Simulation/PhysicsWorld.h"
