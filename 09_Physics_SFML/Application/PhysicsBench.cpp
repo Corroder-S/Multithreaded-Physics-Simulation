@@ -5,8 +5,8 @@
 
 #include "../Common/BenchReport.h"
 #include "../Common/Profiler.h"
-#include "BodyRenderer.h"
-#include "PhysicsWorld.h"
+#include "Rendu/BodyRenderer.h"
+#include "Simulation/PhysicsWorld.h"
 
 PhysicsBench::PhysicsBench(const PhysicsAppSettings& _settings)
 	: settings(_settings)

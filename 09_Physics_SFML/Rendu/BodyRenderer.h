@@ -3,7 +3,7 @@
 #include <SFML/Graphics.hpp>
 
 #include "../Common/SfmlHud.h"
-#include "PhysicsWorld.h"
+#include "Simulation/PhysicsWorld.h"
 
 /*
 * Fabrique les sommets à dessiner : un carré texturé par un disque, teinté de la couleur du corps.

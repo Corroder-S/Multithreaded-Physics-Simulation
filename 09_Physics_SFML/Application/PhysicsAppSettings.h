@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "PhysicsTypes.h"
+#include "Simulation/PhysicsTypes.h"
 
 using namespace std;
 

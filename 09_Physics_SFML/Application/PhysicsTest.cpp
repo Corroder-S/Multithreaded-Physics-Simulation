@@ -6,7 +6,7 @@
 #include "../Common/HardwareInfo.h"
 #include "../Common/Profiler.h"
 #include "../Common/SfmlHud.h"
-#include "PhysicsWorld.h"
+#include "Simulation/PhysicsWorld.h"
 
 PhysicsTest::PhysicsTest(const PhysicsAppSettings& _settings)
 	: settings(_settings)

@@ -10,14 +10,14 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 # 1. Fichiers sources
 # ==============================================================================
 set(Application
-    "09_Physics_SFML/Main.cpp"
-    "09_Physics_SFML/PhysicsAppSettings.h"
-    "09_Physics_SFML/PhysicsBench.cpp"
-    "09_Physics_SFML/PhysicsBench.h"
-    "09_Physics_SFML/PhysicsTest.cpp"
-    "09_Physics_SFML/PhysicsTest.h"
-    "09_Physics_SFML/PhysicsWindow.cpp"
-    "09_Physics_SFML/PhysicsWindow.h"
+    "09_Physics_SFML/Application/Main.cpp"
+    "09_Physics_SFML/Application/PhysicsAppSettings.h"
+    "09_Physics_SFML/Application/PhysicsBench.cpp"
+    "09_Physics_SFML/Application/PhysicsBench.h"
+    "09_Physics_SFML/Application/PhysicsTest.cpp"
+    "09_Physics_SFML/Application/PhysicsTest.h"
+    "09_Physics_SFML/Application/PhysicsWindow.cpp"
+    "09_Physics_SFML/Application/PhysicsWindow.h"
 )
 source_group("Application" FILES ${Application})
 
@@ -34,21 +34,21 @@ set(Common
 source_group("Common" FILES ${Common})
 
 set(Rendu
-    "09_Physics_SFML/BodyRenderer.cpp"
-    "09_Physics_SFML/BodyRenderer.h"
+    "09_Physics_SFML/Rendu/BodyRenderer.cpp"
+    "09_Physics_SFML/Rendu/BodyRenderer.h"
 )
 source_group("Rendu" FILES ${Rendu})
 
 set(Simulation
-    "09_Physics_SFML/CollisionDetector.cpp"
-    "09_Physics_SFML/CollisionDetector.h"
-    "09_Physics_SFML/ContactSolver.cpp"
-    "09_Physics_SFML/ContactSolver.h"
-    "09_Physics_SFML/MaterialLibrary.cpp"
-    "09_Physics_SFML/MaterialLibrary.h"
-    "09_Physics_SFML/PhysicsTypes.h"
-    "09_Physics_SFML/PhysicsWorld.cpp"
-    "09_Physics_SFML/PhysicsWorld.h"
+    "09_Physics_SFML/Simulation/CollisionDetector.cpp"
+    "09_Physics_SFML/Simulation/CollisionDetector.h"
+    "09_Physics_SFML/Simulation/ContactSolver.cpp"
+    "09_Physics_SFML/Simulation/ContactSolver.h"
+    "09_Physics_SFML/Simulation/MaterialLibrary.cpp"
+    "09_Physics_SFML/Simulation/MaterialLibrary.h"
+    "09_Physics_SFML/Simulation/PhysicsTypes.h"
+    "09_Physics_SFML/Simulation/PhysicsWorld.cpp"
+    "09_Physics_SFML/Simulation/PhysicsWorld.h"
 )
 source_group("Simulation" FILES ${Simulation})
 
@@ -59,17 +59,17 @@ set(TARGET_NAME 09_Physics_SFML)
 add_executable(${TARGET_NAME} ${Application} ${Common} ${Rendu} ${Simulation})
 
 # ==============================================================================
-# 3. Configuration de SFML
+# 3. Configuration de SFML et des dossiers d'include
 # ==============================================================================
 set(SFML_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/SFML")
 
-target_include_directories(09_Physics_SFML PRIVATE
+target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/09_Physics_SFML"
     "${CMAKE_CURRENT_SOURCE_DIR}/Common"
     "${SFML_DIR}/include"
 )
 
-target_link_libraries(09_Physics_SFML PRIVATE
+target_link_libraries(${TARGET_NAME} PRIVATE
     debug "${SFML_DIR}/lib/sfml-graphics-d.lib"
     debug "${SFML_DIR}/lib/sfml-window-d.lib"
     debug "${SFML_DIR}/lib/sfml-system-d.lib"

@@ -7,9 +7,9 @@
 
 #include "../Common/SfmlHud.h"
 #include "../Common/TraceRecorder.h"
-#include "BodyRenderer.h"
+#include "Rendu/BodyRenderer.h"
 #include "PhysicsAppSettings.h"
-#include "PhysicsWorld.h"
+#include "Simulation/PhysicsWorld.h"
 
 using namespace std;
 
