@@ -63,6 +63,6 @@ Après  une première optimisation mono-thread du solveur, le benchmark a donné
 
 On a une mediane de ~35ms par frame, donc au moins 50% des frames sont au dessus de 28.5fps.
 
-On a donc une amélioration des performances globales de 14% environ.
+On a donc une amélioration des performances globales de 13% environ.
 
 
