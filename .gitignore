@@ -28,6 +28,11 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
+
+# --- JetBrains ---
+.idea/
+
+
 # --- Compilateur C++ & Binaires ---
 *.o
 *.obj
