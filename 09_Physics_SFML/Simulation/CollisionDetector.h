@@ -36,4 +36,12 @@ private:
 	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
 	vector<Pair> pairs;
 	vector<Contact> contacts;
+
+	struct BroadBody
+	{
+		float x = 0.0f;
+		float y = 0.0f;
+		float radius = 0.0f;
+	};
+	std::vector<BroadBody> broadBodies;
 };
