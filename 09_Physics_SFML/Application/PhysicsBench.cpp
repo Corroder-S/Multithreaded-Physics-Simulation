@@ -3,8 +3,8 @@
 #include <chrono>
 #include <cstdlib>
 
-#include "../Common/BenchReport.h"
-#include "../Common/Profiler.h"
+#include "Common/BenchReport.h"
+#include "Common/Profiler.h"
 #include "Rendu/BodyRenderer.h"
 #include "Simulation/PhysicsWorld.h"
 

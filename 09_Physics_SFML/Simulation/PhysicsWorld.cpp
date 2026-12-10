@@ -75,7 +75,12 @@ void PhysicsWorld::AddBalls(const int _count)
 
 void PhysicsWorld::SetThreading(const bool _multithreaded, const int _threadCount)
 {
-	multithreaded = _multithreaded;
+	const int _targetWorkers = (_multithreaded && _threadCount > 1) ? _threadCount : 0;
+	if (!pool || pool->GetThreadCount() != _targetWorkers)
+	{
+		pool = make_unique<ThreadPool>(_targetWorkers);
+	}
+	multithreaded = _targetWorkers > 0;
 	threadCount = _threadCount;
 }
 

@@ -5,7 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "../Common/SfmlHud.h"
+#include "Common/SfmlHud.h"
+#include "Common/ThreadPool.h"
+
 #include "CollisionDetector.h"
 #include "ContactSolver.h"
 #include "MaterialLibrary.h"
@@ -76,6 +78,8 @@ private:
 	int pegCount = 0;
 	CollisionDetector detector;
 	ContactSolver solver;
+
+	unique_ptr<ThreadPool> pool = make_unique<ThreadPool>(0);
 
 	bool multithreaded = false;
 	int threadCount = 1;

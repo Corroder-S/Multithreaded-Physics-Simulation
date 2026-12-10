@@ -1,6 +1,6 @@
 #include <cstdlib>
 
-#include "../Common/LaunchMenu.h"
+#include "Common/LaunchMenu.h"
 #include "PhysicsAppSettings.h"
 #include "PhysicsBench.h"
 #include "PhysicsTest.h"

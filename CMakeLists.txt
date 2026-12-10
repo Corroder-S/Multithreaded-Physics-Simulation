@@ -24,6 +24,9 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 include(ThirdParty/SFML/Sfml.cmake)
 include(cmake/Projet09.cmake)
 
+add_compile_options($<$<CONFIG:Release>:/Zi>)
+add_link_options($<$<CONFIG:Release>:/DEBUG>)
+
 file(GLOB _projects LIST_DIRECTORIES true "${CMAKE_CURRENT_SOURCE_DIR}/09_*")
 foreach(_project IN LISTS _projects)
 	if(IS_DIRECTORY "${_project}" AND EXISTS "${_project}/CMakeLists.txt")

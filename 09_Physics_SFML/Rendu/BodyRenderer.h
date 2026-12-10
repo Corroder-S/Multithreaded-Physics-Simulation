@@ -2,7 +2,7 @@
 
 #include <SFML/Graphics.hpp>
 
-#include "../Common/SfmlHud.h"
+#include "Common/SfmlHud.h"
 #include "Simulation/PhysicsWorld.h"
 
 /*
