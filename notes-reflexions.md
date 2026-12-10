@@ -35,7 +35,9 @@ Le rendu reste la partie du calcul global la plus lourde entre 0 et 3000 balles 
 Point intéressant : la partie rendu a un coût en performance fixe qui ne dépend pas ou peu du nombre de balles gérées (~2.5ms par frame pour 2000 balles -> ~2.5ms par frame pour 7000 balles, oscillation 2.4 - 2.8 ms par frame). Donc pas prioritaire sur l'optimisation en multithreading.
 
 
+## Optimisation MonoThread
 
+### Solver
 
-
+Remarque : le solveur est appelé 10 fois pour chaque contact, ce qui explique la lourdeur du processus. En baissant le nombre d'itérations à 1, on obtient de bien meilleurs résultats (9500 billes à 60fps sur le challenge) mais donne un effet d'"écrasement" sur le rendu, donc on y touche pas.
 
