@@ -12,6 +12,6 @@
   ],
   "buildPresets": [
     { "name": "debug", "displayName": "Debug", "configurePreset": "vs2022", "configuration": "Debug" },
-    { "name": "release", "displayName": "Release", "configurePreset": "vs2022", "configuration": "Release" }
+    { "name": "release", "displayName": "Release", "configurePreset": "vs2022", "configuration": "Release" },
   ]
 }

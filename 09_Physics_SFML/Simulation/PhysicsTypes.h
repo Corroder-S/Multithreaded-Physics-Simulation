@@ -48,6 +48,7 @@ struct Contact
 	sf::Vector2f normal;         // De a vers b
 	float normalMass = 0.0f;     // 1 / (1/ma + 1/mb)
 	float bias = 0.0f;           // Vitesse de séparation visée (rebond + correction de pénétration)
+	float friction = 0.0f;       // Frottement précalculé en narrow phase
 	float normalImpulse = 0.0f;  // Cumul des passes du solveur
 	float tangentImpulse = 0.0f;
 };

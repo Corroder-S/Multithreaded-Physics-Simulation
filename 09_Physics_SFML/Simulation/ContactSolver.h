@@ -6,6 +6,7 @@
 
 using namespace std;
 
+
 /*
 * Le solveur à impulsions : plusieurs passes sur tous les contacts, chacune corrige les vitesses.
 * Gauss-Seidel : chaque contact voit les vitesses déjà corrigées par les contacts d'avant.

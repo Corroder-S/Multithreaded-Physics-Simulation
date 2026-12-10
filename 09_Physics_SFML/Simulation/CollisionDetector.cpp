@@ -68,9 +68,9 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 			continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
 		}
 
-		const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
-		const shared_ptr<const Material> _materialB = _b.material;
-		const float _restitution = max(_materialA->restitution, _materialB->restitution);
+		const Material& _materialA = *_a.material;
+		const Material& _materialB = *_b.material;
+		const float _restitution = max(_materialA.restitution, _materialB.restitution);
 
 		const float _distance = sqrt(_distanceSquared);
 		Contact _contact;
@@ -78,6 +78,7 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 		_contact.b = _pair.b;
 		_contact.normal = _delta / _distance;
 		_contact.normalMass = 1.0f / (_a.inverseMass + _b.inverseMass);
+		_contact.friction = sqrt(_materialA.friction * _materialB.friction);
 
 		/* Vitesse de séparation visée : rebond si le choc est franc, sinon on corrige doucement la pénétration */
 		const float _approachSpeed = -Dot(_b.velocity - _a.velocity, _contact.normal);
