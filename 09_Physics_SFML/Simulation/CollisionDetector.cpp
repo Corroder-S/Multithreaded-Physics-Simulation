@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 
 namespace
 {
@@ -17,60 +18,6 @@ CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 	grid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
 }
 
-void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving)
-{
-	const int _bodyCount = static_cast<int>(_bodies.size());
-	broadBodies.resize(_bodyCount);
-	for (int _i = 0; _i < _bodyCount; ++_i)
-	{
-		broadBodies[_i] = { _bodies[_i].position.x, _bodies[_i].position.y, _bodies[_i].radius };
-	}
-
-	grid.Build(_bodyCount, [this](const int _index) { return sf::Vector2f(broadBodies[_index].x, broadBodies[_index].y); });
-
-	const int _maxRow = grid.GetRowCount() - 1;
-	const int _maxCol = grid.GetColumnCount() - 1;
-
-	pairs.clear();
-	for (int _index = _firstMoving; _index < _bodyCount; ++_index)
-	{
-		const float _bx = broadBodies[_index].x;
-		const float _by = broadBodies[_index].y;
-		const float _br = broadBodies[_index].radius;
-
-		const int _cellIndex = grid.CellOf(_index);
-		const int _cellX = grid.CellX(_cellIndex);
-		const int _cellY = grid.CellY(_cellIndex);
-
-		const int _yEnd = min(_cellY + 1, _maxRow);
-		const int _xStart = max(_cellX - 1, 0);
-		const int _xEnd = min(_cellX + 1, _maxCol);
-		const unsigned int _movingRange = static_cast<unsigned int>(_index - _firstMoving);
-
-		for (int _y = max(_cellY - 1, 0); _y <= _yEnd; ++_y)
-		{
-			for (int _x = _xStart; _x <= _xEnd; ++_x)
-			{
-				const int _cell = grid.CellAt(_x, _y);
-				const int _slotEnd = grid.CellEnd(_cell);
-				for (int _slot = grid.CellBegin(_cell); _slot < _slotEnd; ++_slot)
-				{
-					const int _other = grid.ItemAt(_slot);
-					if (static_cast<unsigned int>(_other - _firstMoving) <= _movingRange)
-					{
-						continue;
-					}
-					const BroadBody& _otherBody = broadBodies[_other];
-					const float _reach = _br + _otherBody.radius;
-					if (abs(_bx - _otherBody.x) < _reach && abs(_by - _otherBody.y) < _reach)
-					{
-						pairs.push_back({ _index, _other });
-					}
-				}
-			}
-		}
-	}
-}
 
 void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
 {
@@ -107,4 +54,70 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 		_contact.bias = max(_bounce, _push);
 		contacts.push_back(_contact);
 	}
+}
+
+void CollisionDetector::BroadPhase(const vector<Body> &_bodies, const int _firstMoving)
+{
+	const int _bodyCount = static_cast<int>(_bodies.size());
+	broadBodies.resize(_bodyCount);
+	for (int _i = 0; _i < _bodyCount; ++_i)
+	{
+		broadBodies[_i] = { _bodies[_i].position.x, _bodies[_i].position.y, _bodies[_i].radius };
+	}
+
+	grid.Build(_bodyCount, [this](const int _index) { return sf::Vector2f(broadBodies[_index].x, broadBodies[_index].y); });
+
+	_maxRow = grid.GetRowCount() - 1;
+	_maxCol = grid.GetColumnCount() - 1;
+
+	pairs.clear();
+
+	pairs = FindPairs(_firstMoving, _bodyCount, _firstMoving);
+
+}
+
+vector<Pair> CollisionDetector::FindPairs(const int IndexStart, const int IndexEnd, const int firstMoving)
+{
+	std::vector<Pair> localPairs;
+	for (int _index = IndexStart; _index < IndexEnd; ++_index)
+	{
+		const float _bx = broadBodies[_index].x;
+		const float _by = broadBodies[_index].y;
+		const float _br = broadBodies[_index].radius;
+
+		const int _cellIndex = grid.CellOf(_index);
+		const int _cellX = grid.CellX(_cellIndex);
+		const int _cellY = grid.CellY(_cellIndex);
+
+		const int _yEnd = min(_cellY + 1, _maxRow);
+		const int _xStart = max(_cellX - 1, 0);
+		const int _xEnd = min(_cellX + 1, _maxCol);
+		const unsigned int _movingRange = static_cast<unsigned int>(_index - firstMoving);
+
+		for (int _y = max(_cellY - 1, 0); _y <= _yEnd; ++_y)
+		{
+			const int _CellAtY = _y * grid.GetColumnCount();
+			for (int _x = _xStart; _x <= _xEnd; ++_x)
+			{
+				const int _cell = _CellAtY + _x;
+				const int _slotEnd = grid.CellEnd(_cell);
+				for (int _slot = grid.CellBegin(_cell); _slot < _slotEnd; ++_slot)
+				{
+					const int _other = grid.ItemAt(_slot);
+					if (static_cast<unsigned int>(_other - firstMoving) <= _movingRange)
+					{
+						continue;
+					}
+
+					const BroadBody& _otherBody = broadBodies[_other];
+					const float _reach = _br + _otherBody.radius;
+					if (abs(_bx - _otherBody.x) < _reach && abs(_by - _otherBody.y) < _reach)
+					{
+						localPairs.push_back({ _index, _other });
+					}
+				}
+			}
+		}
+	}
+	return localPairs;
 }

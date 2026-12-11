@@ -1,4 +1,4 @@
-﻿# Notes de réflexion JOUR 1 et 2
+# Notes de réflexion JOUR 1 et 2
 
 ## Premier benchmark
 
@@ -72,6 +72,9 @@ Diagnostic (Very Sleepy en Release) :
 - UniformGrid::Build et Sort coûtent presque rien (~0.5%), tout le temps part dans CollisionDetector::BroadPhase (~16.95 ms).
 - Dans la boucle la plus profonde, pairs.push_back empêche le compilateur d'optimiser (aliasing mémoire), ce qui force à recharger grid.CellEnd(_cell) à chaque candidat.
 - Gros coût d'accès mémoire/cache : on lit des Body complets (48 octets) en sautant partout en mémoire juste pour récupérer position et radius, et pas mal de bornes/calculs invariants sont refaits à chaque tour de boucle.
+
+Idée (Léo):
+Pour pouvoir rendre le processus thread safe, il faut séparer ce qui ne peut etre que séquentiel et partagé entre les threads, et ce qui doit être parallélisé et calculé uniquement sur les threads. Pour se faire, la construction de la grille , la taille du nombre d'élément a parcourir, le nombre maximum de colonne de la grille et de ligne sont calculé sur la partie séquentielle, qui ne peut être sur plusieurs thread. Pour le reste on attribue les éléments en lecture pour la partie parallelisable. Donc donner l'index de départ, l'index de fin qui représente les index des bodys, et aussi le premier body du vecteur entier. Ensuite, la fonction du thread va creer en local un vecteur de pair ou seront ajouté toute les paires correspondant aux bodies de lindex de depart et de fin. Ce vecteur sera retourné en fin de Fonction pour être récupéré.
 
 Optimisations appliquées (sans changer l'ordre des paires pour garder --test OK) :
 
