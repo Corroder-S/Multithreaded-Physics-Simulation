@@ -1,5 +1,6 @@
 #pragma once
 
+#include <mutex>
 #include <vector>
 
 #include "Common/UniformGrid.h"
@@ -21,6 +22,7 @@ public:
 	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving);
 	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime);
 
+
 	vector<Contact>& GetContacts()
 	{
 		return contacts;
@@ -32,10 +34,13 @@ public:
 	}
 
 private:
+
 	const PhysicsSettings& settings;
 	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
 	vector<Pair> pairs;
 	vector<Contact> contacts;
+
+	std::mutex mutex;
 
 	struct BroadBody
 	{
@@ -44,4 +49,11 @@ private:
 		float radius = 0.0f;
 	};
 	std::vector<BroadBody> broadBodies;
+
+	int _maxRow = 0;
+	int _maxCol = 0;
+
+private:
+	vector<Pair> FindPairs(int IndexStart, int IndexEnd, int firstMoving);
+
 };
