@@ -98,7 +98,31 @@ Après optimisation mono-thread de la BroadPhase, le benchmark a donné ce .csv 
 On a une mediane de ~30.1ms par frame, donc au moins 50% des frames sont au dessus de 33fps.
 
 
-
 Au global sur le mono-thread, on est passé de ~39.5ms à ~30.1ms (environ 24% d'amélioration). La BroadPhase et le Solveur représentent maintenant ~97% du temps de calcul d'une frame, donc c'est clairement eux qu'on va implémenter en multithread en priorité./
 
+### Benchmark sur le pc école
+#### Avant (code d'origine)
 
+| threads | Integration | Broad phase | Narrow phase | Solveur | Sommets | frame_mediane_ms | gain |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | 0.267236 | 20.0444 | 3.41905 | 27.195 | 0.21022 | 50.0083 | 1 |
+| 2 | 0.273529 | 20.0087 | 3.37993 | 27.2568 | 0.216873 | 49.6962 | 1.00628 |
+| 4 | 0.275508 | 20.0442 | 3.39991 | 27.387 | 0.217553 | 50.3241 | 0.993724 |
+| 8 | 0.269974 | 20.0634 | 3.41158 | 27.2505 | 0.219482 | 50.1381 | 0.99741 |
+
+Médiane à ~50 ms par frame (~20 fps).
+
+#### Après (opti Solveur + NarrowPhase + BroadPhase)
+
+| threads | Integration | Broad phase | Narrow phase | Solveur | Sommets | frame_mediane_ms | gain |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | 0.280415 | 18.4268 | 1.23704 | 16.1178 | 0.221978 | 35.1752 | 1 |
+| 2 | 0.276459 | 18.0631 | 1.20336 | 15.8892 | 0.20979 | 34.7974 | 1.01086 |
+| 4 | 0.291435 | 18.2486 | 1.21941 | 15.9992 | 0.21444 | 34.9693 | 1.00589 |
+| 8 | 0.27458 | 18.3322 | 1.21804 | 16.0892 | 0.206303 | 35.1168 | 1.00166 |
+
+Bilan sur le PC de l'école (1 thread) :
+- Solveur : 27.20 ms -> 16.12 ms (-40.7 %)
+- NarrowPhase : 3.42 ms -> 1.24 ms (-63.8 %)
+- BroadPhase : 20.04 ms -> 18.43 ms (-8.1 %)
+- Frame médiane : 50.01 ms -> 35.18 ms (~28.4 fps, soit ~29.7 % d'amélioration globale)
