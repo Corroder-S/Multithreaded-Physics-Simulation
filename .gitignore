@@ -56,3 +56,6 @@ vcpkg_installed/
 !ThirdParty/**/bin/
 !ThirdParty/**/*.a
 !ThirdParty/**/*.so
+
+# --- Obsidian ---
+.obsidian/
