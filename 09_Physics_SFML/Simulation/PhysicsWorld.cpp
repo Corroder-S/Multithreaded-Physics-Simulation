@@ -117,7 +117,7 @@ void PhysicsWorld::Step(const float _deltaTime, const MouseInput& _mouse, FrameP
 		}
 		{
 			StageScope _scope(_profile, "Solveur");
-			solver.Solve(detector.GetContacts(), bodies, settings.solverIterations);
+			solver.Solve(detector.GetContacts(), bodies, settings.solverIterations, *pool);
 		}
 		{
 			StageScope _scope(_profile, "Integration");
