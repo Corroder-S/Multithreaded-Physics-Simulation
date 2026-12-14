@@ -38,8 +38,8 @@ private:
 	const PhysicsSettings& settings;
 	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
 	vector<Pair> pairs;
+	vector<int> pairsBatchIndex;
 	vector<Contact> contacts;
-
 
 
 	struct BroadBody
