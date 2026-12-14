@@ -1,4 +1,4 @@
-# Notes de réflexion JOUR 1 et 2
+# Notes de réflexion
 
 ## Premier benchmark
 
@@ -63,8 +63,6 @@ On a une mediane de ~35ms par frame, donc au moins 50% des frames sont au dessus
 
 On a donc une amélioration des performances globales de 13% environ.
 
-
-
 ### BroadPhase (Sacha et Léo)
 
 Diagnostic (Very Sleepy en Release) :
@@ -84,10 +82,7 @@ Optimisations appliquées (sans changer l'ordre des paires pour garder --test OK
 
 - Simplification du filtre de doublons entre corps mobiles avec une comparaison non signée (unsigned int).
 
-  
   ps : en testant les trois modifs séparément, c'est surtout la sortie des invariants de boucle qui fait gagner du temps (~14.16 ms), BroadBody seul est quasi neutre à cause du coût de copie et le filtre unsigned seul fait même perdre un peu. Par contre en combinant les trois, on obtient les meilleurs performances.
-
-  
 
 Après optimisation mono-thread de la BroadPhase, le benchmark a donné ce .csv :
 
@@ -100,32 +95,81 @@ Après optimisation mono-thread de la BroadPhase, le benchmark a donné ce .csv 
 
 On a une mediane de ~30.1ms par frame, donc au moins 50% des frames sont au dessus de 33fps.
 
-
 Au global sur le mono-thread, on est passé de ~39.5ms à ~30.1ms (environ 24% d'amélioration). La BroadPhase et le Solveur représentent maintenant ~97% du temps de calcul d'une frame, donc c'est clairement eux qu'on va implémenter en multithread en priorité./
 
 ### Benchmark sur le pc école
+
 #### Avant (code d'origine)
 
-| threads | Integration | Broad phase | Narrow phase | Solveur | Sommets | frame_mediane_ms | gain |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | 0.267236 | 20.0444 | 3.41905 | 27.195 | 0.21022 | 50.0083 | 1 |
-| 2 | 0.273529 | 20.0087 | 3.37993 | 27.2568 | 0.216873 | 49.6962 | 1.00628 |
-| 4 | 0.275508 | 20.0442 | 3.39991 | 27.387 | 0.217553 | 50.3241 | 0.993724 |
-| 8 | 0.269974 | 20.0634 | 3.41158 | 27.2505 | 0.219482 | 50.1381 | 0.99741 |
+| threads | Integration | Broad phase | Narrow phase | Solveur | Sommets  | frame_mediane_ms | gain     |
+|:------- |:----------- |:----------- |:------------ |:------- |:-------- |:---------------- |:-------- |
+| 1       | 0.267236    | 20.0444     | 3.41905      | 27.195  | 0.21022  | 50.0083          | 1        |
+| 2       | 0.273529    | 20.0087     | 3.37993      | 27.2568 | 0.216873 | 49.6962          | 1.00628  |
+| 4       | 0.275508    | 20.0442     | 3.39991      | 27.387  | 0.217553 | 50.3241          | 0.993724 |
+| 8       | 0.269974    | 20.0634     | 3.41158      | 27.2505 | 0.219482 | 50.1381          | 0.99741  |
 
 Médiane à ~50 ms par frame (~20 fps).
 
 #### Après (opti Solveur + NarrowPhase + BroadPhase)
 
-| threads | Integration | Broad phase | Narrow phase | Solveur | Sommets | frame_mediane_ms | gain |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | 0.280415 | 18.4268 | 1.23704 | 16.1178 | 0.221978 | 35.1752 | 1 |
-| 2 | 0.276459 | 18.0631 | 1.20336 | 15.8892 | 0.20979 | 34.7974 | 1.01086 |
-| 4 | 0.291435 | 18.2486 | 1.21941 | 15.9992 | 0.21444 | 34.9693 | 1.00589 |
-| 8 | 0.27458 | 18.3322 | 1.21804 | 16.0892 | 0.206303 | 35.1168 | 1.00166 |
+| threads | Integration | Broad phase | Narrow phase | Solveur | Sommets  | frame_mediane_ms | gain    |
+|:------- |:----------- |:----------- |:------------ |:------- |:-------- |:---------------- |:------- |
+| 1       | 0.280415    | 18.4268     | 1.23704      | 16.1178 | 0.221978 | 35.1752          | 1       |
+| 2       | 0.276459    | 18.0631     | 1.20336      | 15.8892 | 0.20979  | 34.7974          | 1.01086 |
+| 4       | 0.291435    | 18.2486     | 1.21941      | 15.9992 | 0.21444  | 34.9693          | 1.00589 |
+| 8       | 0.27458     | 18.3322     | 1.21804      | 16.0892 | 0.206303 | 35.1168          | 1.00166 |
 
 Bilan sur le PC de l'école (1 thread) :
+
 - Solveur : 27.20 ms -> 16.12 ms (-40.7 %)
 - NarrowPhase : 3.42 ms -> 1.24 ms (-63.8 %)
 - BroadPhase : 20.04 ms -> 18.43 ms (-8.1 %)
 - Frame médiane : 50.01 ms -> 35.18 ms (~28.4 fps, soit ~29.7 % d'amélioration globale)
+
+
+
+## Optimisation Multithread
+
+### Solveur (Sacha)
+
+Problème de départ :
+
+- Dans la résolution de contacts, plusieurs collisions touchent souvent la même balle. Si deux threads résolvent ces contacts en parallèle, ils modifient la même vitesse en même temps (data race) et l'ordre d'exécution change d'une frame à l'autre (--test échoue).
+
+- Mettre un std::mutex par contact ou par balle est hors de question : le coût de verrouillage dépasserait largement le calcul d'une impulsion.
+
+Coloration de graphe et layout mémoire :
+
+- En regroupant les contacts par couleurs avant la résolution, deux contacts d'une même couleur ne partagent jamais la même balle mobile. On peut donc paralléliser librement à l'intérieur d'une couleur sans aucun verrou sur les balles.
+
+- Par contre, d'une couleur à l'autre, on retombe sur les mêmes balles : il faut obligatoirement attendre que tous les threads aient fini la couleur c avant d'attaquer la couleur c+1.
+
+- Pour éviter d'avoir tout l'objet Body dans la boucle critique, les vitesses et masses inverses sont copiées dans un SolverBody de 12 octets, et les contacts sont rangés à plat par couleur (coloredContacts + colorOffsets). Moins d'indirections, meilleur usage du cache L1.
+
+Pourquoi ne pas avoir utilisé ParallelFor dans le solveur :
+
+- Avec 10 itérations et environ 6 à 8 couleurs, on atteint ~80 points de synchronisation par sous-pas (plus de 300 par frame).
+
+- Relancer ParallelFor à chaque couleur voudrait dire verrouiller la file du ThreadPool, réveiller les workers et les rendormir 80 fois de suite pour des calculs qui durent parfois quelques microsecondes. L'overhead système mangerait le gain.
+
+- SolveMulti soumet donc la boucle des workers une seule fois au pool (et le thread principal participe aussi), puis tout se synchronise en espace utilisateur.
+
+Distribution des paquets et barrière (StepSync) :
+
+- Au sein d'une couleur, les threads piochent dynamiquement des tranches de 128 contacts via `nextIndex.fetch_add(128, memory_order_relaxed)`. Si un thread est ralenti par Windows ou tombe sur des contacts plus coûteux, les autres prennent automatiquement les paquets restants.
+
+- À la fin d'une couleur, chaque thread signale sa fin avec `arrived.fetch_add(1, memory_order_release)` (ce qui garantit que ses écritures de vitesses sont visibles) et attend dans un while avec `load(memory_order_acquire)`.
+
+- Pour l'attente, un compteur _spins laisse le thread vérifier immédiatement pendant 64 tours (utile quand l'écart n'est que de quelques nanosecondes), puis passe à std::this_thread::yield() pour éviter de monopoliser le cœur CPU si un thread tarde.
+
+- Chaque couple (itération, couleur) a sa propre entrée dans stepSyncs, donc pas besoin de remettre les compteurs à zéro entre deux couleurs.
+
+Déterminisme et limites observées :
+
+- Déterminisme (--test) : SolveMono et SolveMulti suivent exactement la même structure (mêmes couleurs, même ordre d'itérations). Comme les balles d'une même couleur sont indépendantes, l'ordre dans lequel les threads traitent les paquets de 128 n'a aucun impact sur le résultat final — le checksum reste identique au bit près.
+
+- Queues de couleurs : les premières couleurs contiennent des milliers de contacts et occupent bien les 8 threads, mais les dernières couleurs (les quelques arêtes restantes du graphe) ont parfois moins de 128 contacts. Un seul thread prend l'unique paquet pendant que les 7 autres attendent à la barrière : ça explique pourquoi le speedup plafonne en montant à 8 threads.
+
+- Granularité des paquets : 128 contacts fonctionne bien, mais descendre à 64 pourrait réduire légèrement l'attente sur les couleurs moyennes ; en dessous (16 ou 32), on risque surtout de créer de la contention sur l'opération atomique fetch_add.
+
+- Coût de préparation : la coloration et la copie vers SolverBody restent séquentielles. Sur une scène avec très peu de contacts, le multithread n'apporte rien (voire coûte un peu plus cher), alors qu'il devient vraiment rentable dès que les 20 000 balles sont tassées.
