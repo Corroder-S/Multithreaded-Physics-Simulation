@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <mutex>
 
 namespace
@@ -19,7 +20,7 @@ CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 }
 
 
-void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
+void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime, ThreadPool& _pool)
 {
 	contacts.clear();
 	for (const Pair& _pair : pairs)
@@ -56,7 +57,7 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 	}
 }
 
-void CollisionDetector::BroadPhase(const vector<Body> &_bodies, const int _firstMoving)
+void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_moving, ThreadPool& pool)
 {
 	const int _bodyCount = static_cast<int>(_bodies.size());
 	broadBodies.resize(_bodyCount);
@@ -72,7 +73,41 @@ void CollisionDetector::BroadPhase(const vector<Body> &_bodies, const int _first
 
 	pairs.clear();
 
-	pairs = FindPairs(_firstMoving, _bodyCount, _firstMoving);
+
+	const int threadCount = pool.GetThreadCount();
+
+	int startIndex = 0;
+	int endIndex = 0;
+
+	for (int i = 1; i < threadCount; ++i)
+	{
+		startIndex = i * (_bodyCount /threadCount);
+		endIndex = (i + 1) * (_bodyCount / threadCount);
+		if (i == threadCount - 1)
+		{
+			endIndex = _bodyCount;
+		}
+		pool.Submit([this, first_moving, startIndex, endIndex]()
+		{
+			auto localPairs = FindPairs(startIndex, endIndex, first_moving);
+			pairs.insert(pairs.end(), localPairs.begin(), localPairs.end());
+		});
+	}
+
+	if (threadCount <= 0)
+	{
+		endIndex = _bodyCount;
+	}
+	else
+	{
+		endIndex = _bodyCount / threadCount;
+	}
+
+	std::vector<Pair> localPairs = FindPairs(0, endIndex, first_moving);
+
+	pairs.insert(pairs.end(), localPairs.begin(), localPairs.end());
+
+	pool.WaitIdle();
 
 }
 
