@@ -1,10 +1,10 @@
 #pragma once
 
-#include <mutex>
 #include <vector>
 
 #include "Common/UniformGrid.h"
 #include "PhysicsTypes.h"
+#include "Common/ThreadPool.h"
 
 using namespace std;
 
@@ -19,8 +19,8 @@ public:
 	explicit CollisionDetector(const PhysicsSettings& _settings);
 
 	/* _firstMoving : les corps d'avant sont fixes (les picots) et ne cherchent pas de paires eux-mêmes */
-	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving);
-	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime);
+	void BroadPhase(const vector<Body>& _bodies, int first_moving, ThreadPool& pool);
+	void NarrowPhase(const vector<Body>& _bodies, float _subDeltaTime, ThreadPool& _pool);
 
 
 	vector<Contact>& GetContacts()
@@ -40,7 +40,7 @@ private:
 	vector<Pair> pairs;
 	vector<Contact> contacts;
 
-	std::mutex mutex;
+
 
 	struct BroadBody
 	{
