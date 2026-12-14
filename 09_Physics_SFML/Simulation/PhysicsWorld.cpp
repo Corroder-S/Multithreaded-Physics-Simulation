@@ -90,7 +90,7 @@ string PhysicsWorld::GetModeLabel() const
 	{
 		return "Mono";
 	}
-	return "Multi, " + to_string(threadCount) + " threads (a coder : tout tourne encore sur 1 thread)";
+	return "Multi, " + to_string(threadCount) + " threads";
 }
 
 void PhysicsWorld::Step(const float _deltaTime, const MouseInput& _mouse, FrameProfile& _profile)
