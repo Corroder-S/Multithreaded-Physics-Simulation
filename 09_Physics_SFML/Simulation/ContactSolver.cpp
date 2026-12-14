@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <thread>
 
 namespace
 {
@@ -21,57 +22,137 @@ void ContactSolver::Solve(const vector<Contact>& _contacts, vector<Body>& _bodie
 
 	BuildColoredContacts(_contacts, _bodies);
 
-	const int _colorCount = static_cast<int>(colorOffsets.size()) - 1;
-	const int _workerCount = _pool.GetThreadCount();
+	const size_t _bodyCount = _bodies.size();
+	solverBodies.resize(_bodyCount);
+	for (size_t _i = 0; _i < _bodyCount; ++_i)
+	{
+		solverBodies[_i] = { _bodies[_i].velocity, _bodies[_i].inverseMass };
+	}
 
+	if (_pool.GetThreadCount() > 0)
+	{
+		SolveMulti(_iterations, _pool);
+	}
+	else
+	{
+		SolveMono(_iterations);
+	}
+
+	for (size_t _i = 0; _i < _bodyCount; ++_i)
+	{
+		if (solverBodies[_i].inverseMass > 0.0f)
+		{
+			_bodies[_i].velocity = solverBodies[_i].velocity;
+		}
+	}
+}
+
+void ContactSolver::SolveMono(const int _iterations)
+{
+	const int _contactCount = static_cast<int>(coloredContacts.size());
 	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
 	{
-		for (int _c = 0; _c < _colorCount; ++_c)
+		for (int _i = 0; _i < _contactCount; ++_i)
 		{
-			const int _begin = colorOffsets[_c];
-			const int _end = colorOffsets[_c + 1];
-			const int _count = _end - _begin;
-			if (_count <= 0)
-			{
-				continue;
-			}
-			if (_c >= 64 || _workerCount <= 0 || _count < 512)
-			{
-				for (int _i = _begin; _i < _end; ++_i)
-				{
-					SolveContact(coloredContacts[_i], _bodies);
-				}
-			}
-			else
-			{
-				const int _totalChunks = min(_workerCount + 1, (_count + 255) / 256);
-				const int _chunkSize = (_count + _totalChunks - 1) / _totalChunks;
+			SolveContact(coloredContacts[_i]);
+		}
+	}
+}
 
-				for (int _chunk = 1; _chunk < _totalChunks; ++_chunk)
+void ContactSolver::SolveMulti(const int _iterations, ThreadPool& _pool)
+{
+	const int _colorCount = static_cast<int>(colorOffsets.size()) - 1;
+	int _maxColorSize = 0;
+	for (int _c = 0; _c < _colorCount; ++_c)
+	{
+		_maxColorSize = max(_maxColorSize, colorOffsets[_c + 1] - colorOffsets[_c]);
+	}
+
+	constexpr int _chunkSize = 128;
+	const int _totalThreads = min(_pool.GetThreadCount(), (_maxColorSize + _chunkSize - 1) / _chunkSize);
+	if (_totalThreads <= 1)
+	{
+		SolveMono(_iterations);
+		return;
+	}
+
+	const int _totalSteps = _iterations * _colorCount;
+	EnsureStepSyncs(_totalSteps);
+	for (int _s = 0; _s < _totalSteps; ++_s)
+	{
+		stepSyncs[_s].nextIndex.store(0, memory_order_relaxed);
+		stepSyncs[_s].arrived.store(0, memory_order_relaxed);
+	}
+
+	auto _workerLoop = [this, _iterations, _colorCount, _totalThreads]()
+		{
+			int _step = 0;
+			for (int _iteration = 0; _iteration < _iterations; ++_iteration)
+			{
+				for (int _c = 0; _c < _colorCount; ++_c, ++_step)
 				{
-					const int _chunkBegin = _begin + _chunk * _chunkSize;
-					const int _chunkEnd = min(_end, _chunkBegin + _chunkSize);
-					if (_chunkBegin < _chunkEnd)
+					const int _begin = colorOffsets[_c];
+					const int _end = colorOffsets[_c + 1];
+					const int _count = _end - _begin;
+
+					if (_count > 0)
 					{
-						_pool.Submit([this, _chunkBegin, _chunkEnd, &_bodies]()
+						if (_c >= 64)
+						{
+							if (stepSyncs[_step].nextIndex.fetch_add(1, memory_order_relaxed) == 0)
 							{
+								for (int _i = _begin; _i < _end; ++_i)
+								{
+									SolveContact(coloredContacts[_i]);
+								}
+							}
+						}
+						else
+						{
+							while (true)
+							{
+								const int _offset = stepSyncs[_step].nextIndex.fetch_add(_chunkSize, memory_order_relaxed);
+								if (_offset >= _count)
+								{
+									break;
+								}
+								const int _chunkBegin = _begin + _offset;
+								const int _chunkEnd = min(_end, _chunkBegin + _chunkSize);
 								for (int _i = _chunkBegin; _i < _chunkEnd; ++_i)
 								{
-									SolveContact(coloredContacts[_i], _bodies);
+									SolveContact(coloredContacts[_i]);
 								}
-							});
+							}
+						}
+					}
+
+					stepSyncs[_step].arrived.fetch_add(1, memory_order_release);
+					int _spins = 0;
+					while (stepSyncs[_step].arrived.load(memory_order_acquire) < _totalThreads)
+					{
+						if (++_spins > 64)
+						{
+							this_thread::yield();
+						}
 					}
 				}
-
-				const int _mainEnd = min(_end, _begin + _chunkSize);
-				for (int _i = _begin; _i < _mainEnd; ++_i)
-				{
-					SolveContact(coloredContacts[_i], _bodies);
-				}
-
-				_pool.WaitIdle();
 			}
-		}
+		};
+
+	for (int _t = 1; _t < _totalThreads; ++_t)
+	{
+		_pool.Submit(_workerLoop);
+	}
+	_workerLoop();
+	_pool.WaitIdle();
+}
+
+void ContactSolver::EnsureStepSyncs(const int _totalSteps)
+{
+	if (_totalSteps > stepSyncCapacity)
+	{
+		stepSyncs = make_unique<StepSync[]>(_totalSteps);
+		stepSyncCapacity = _totalSteps;
 	}
 }
 
@@ -140,10 +221,10 @@ void ContactSolver::BuildColoredContacts(const vector<Contact>& _contacts, const
 	}
 }
 
-void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
+void ContactSolver::SolveContact(Contact& _contact)
 {
-	Body& _a = _bodies[_contact.a];
-	Body& _b = _bodies[_contact.b];
+	SolverBody& _a = solverBodies[_contact.a];
+	SolverBody& _b = solverBodies[_contact.b];
 
 	/* Impulsion normale : cumulée et jamais négative (un contact pousse, il ne tire pas) */
 	const float _normalSpeed = Dot(_b.velocity - _a.velocity, _contact.normal);
