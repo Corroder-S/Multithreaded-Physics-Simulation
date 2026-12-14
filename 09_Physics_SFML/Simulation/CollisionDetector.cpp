@@ -73,42 +73,17 @@ void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_m
 
 	pairs.clear();
 
-
-	const int threadCount = pool.GetThreadCount();
-
-	int startIndex = 0;
-	int endIndex = 0;
-
-	for (int i = 1; i < threadCount; ++i)
+	const int batchSize = 150 ;
+	const int batchCount = (_bodyCount + batchSize - 1) / batchSize;
+	vector<vector<Pair>> localPairs(batchCount);
+	pool.ParallelFor(_bodyCount, batchSize, [this, first_moving, &localPairs](int batch, int begin, int end)
 	{
-		startIndex = i * (_bodyCount /threadCount);
-		endIndex = (i + 1) * (_bodyCount / threadCount);
-		if (i == threadCount - 1)
-		{
-			endIndex = _bodyCount;
-		}
-		pool.Submit([this, first_moving, startIndex, endIndex]()
-		{
-			auto localPairs = FindPairs(startIndex, endIndex, first_moving);
-			pairs.insert(pairs.end(), localPairs.begin(), localPairs.end());
-		});
-	}
-
-	if (threadCount <= 0)
+		localPairs[batch] = FindPairs(begin, end, first_moving);
+	});
+	for (const auto& local : localPairs)
 	{
-		endIndex = _bodyCount;
+		pairs.insert(pairs.end(), local.begin(), local.end());
 	}
-	else
-	{
-		endIndex = _bodyCount / threadCount;
-	}
-
-	std::vector<Pair> localPairs = FindPairs(0, endIndex, first_moving);
-
-	pairs.insert(pairs.end(), localPairs.begin(), localPairs.end());
-
-	pool.WaitIdle();
-
 }
 
 vector<Pair> CollisionDetector::FindPairs(const int IndexStart, const int IndexEnd, const int firstMoving)
