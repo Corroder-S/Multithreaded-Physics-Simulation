@@ -173,3 +173,20 @@ Déterminisme et limites observées :
 - Granularité des paquets : 128 contacts fonctionne bien, mais descendre à 64 pourrait réduire légèrement l'attente sur les couleurs moyennes ; en dessous (16 ou 32), on risque surtout de créer de la contention sur l'opération atomique fetch_add.
 
 - Coût de préparation : la coloration et la copie vers SolverBody restent séquentielles. Sur une scène avec très peu de contacts, le multithread n'apporte rien (voire coûte un peu plus cher), alors qu'il devient vraiment rentable dès que les 20 000 balles sont tassées.
+  
+
+### BroadPhase (Léo)
+
+Problème de départ:
+- La BroadPhase fonctionne uniquement en mono thread, si on essaie de Multithreader le calcul et de séparer les élements du tableau en travaillant directement sur le tableau de pair, il y aura une data race, car les thread écrirons sur le même vecteur. 
+- Il faut que le multithread et le monothread ai les mêmes interactions avec des variables de départ identiques, donc il faut aussi que le vecteur de pair de la broadphase sur plusieurs thread soit le même que celui en monothread. 
+- La grille de position des balles(bodies) de la scène prend la taille maximale de l'écran. Il peut donc y avoir beaucoup de cellule vide qui peuvent etre traité dans le sort de la grille.
+Calcul localisé sur le thread puis synchronisé :
+- Pour la partie parallélisée des threads, il faut écrire uniquement sur un vecteur localisé. Donc il faut que thread effectue les calculs et n'écris que sur son vecteur local, présent dans son scope. 
+- Pour synchroniser les threads une fois que tout les threads ont terminé on récupère les valeurs en sortie et on les intègres dans le vecteur de retour de la BroadPhase qui fait parti du thread principal.
+Ordonner les valeurs:
+- Il faut préserver l'ordre des valeurs de sortie, pour éviter que les thread ne place des valeurs avant d'autre thread dans le vecteur de retour de la BroadPhase, impliquant que la version monothread et la version multithread ne donnent pas le même résultat. 
+- Un vecteur de vecteurs est utilisé : l'index d'itération du vecteur principal correspond au batch, et chaque sous-vecteur contient les paires trouvées par ce batch. Les sous-vecteurs sont ensuite concaténés dans le vecteur de résultat de la BroadPhase.  
+Borner la grille aux positions des balles
+- Pour éviter un maximum que des zones de la grille soient vide et inutilisées et malgré tout pris en compte dans la build de celle ci, il faut simplement borner la construction de la grille en minimum a la position la plus basse d'une balle, et en maximum de grille la position la plus grande d'une balle.
+  
