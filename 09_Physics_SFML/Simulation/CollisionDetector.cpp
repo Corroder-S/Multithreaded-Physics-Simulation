@@ -16,7 +16,7 @@ namespace
 CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 	: settings(_settings)
 {
-	grid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
+	grid.Configure(settings.worldWidth, settings.worldHeight, 0.0f, 0.0f, 2.0f * max(settings.maxRadius, settings.pegRadius));
 }
 
 
@@ -61,11 +61,19 @@ void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_m
 {
 	const int _bodyCount = static_cast<int>(_bodies.size());
 	broadBodies.resize(_bodyCount);
+
+	float maxGridPosX = 0, maxGridPosY = 0;
+	float minGridPosX = numeric_limits<float>::max(), minGridPosY = numeric_limits<float>::max();
 	for (int _i = 0; _i < _bodyCount; ++_i)
 	{
 		broadBodies[_i] = { _bodies[_i].position.x, _bodies[_i].position.y, _bodies[_i].radius };
+		minGridPosX = min(minGridPosX, _bodies[_i].position.x);
+		maxGridPosX = max(maxGridPosX, _bodies[_i].position.x);
+		minGridPosY = min(minGridPosY, _bodies[_i].position.y);
+		maxGridPosY = max(maxGridPosY, _bodies[_i].position.y);
 	}
 
+	grid.Configure(maxGridPosX - minGridPosX, maxGridPosY - minGridPosY, minGridPosX, minGridPosY, 2.0f * max(settings.maxRadius, settings.pegRadius));
 	grid.Build(_bodyCount, [this](const int _index) { return sf::Vector2f(broadBodies[_index].x, broadBodies[_index].y); });
 
 	_maxRow = grid.GetRowCount() - 1;
@@ -73,16 +81,25 @@ void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_m
 
 	pairs.clear();
 
-	const int batchSize = 150 ;
+	const int batchSize = 256 ;
 	const int batchCount = (_bodyCount + batchSize - 1) / batchSize;
 	vector<vector<Pair>> localPairs(batchCount);
 	pool.ParallelFor(_bodyCount, batchSize, [this, first_moving, &localPairs](int batch, int begin, int end)
 	{
 		localPairs[batch] = FindPairs(begin, end, first_moving);
 	});
+
+	size_t localPairsSize = 0;
+	for (auto &local : localPairs)
+	{
+		localPairsSize += local.size();
+	}
+	pairs.resize(localPairsSize);
+	size_t offset = 0;
 	for (const auto& local : localPairs)
 	{
-		pairs.insert(pairs.end(), local.begin(), local.end());
+		memcpy(pairs.data() + offset, local.data(), local.size() * sizeof(Pair));
+		offset += local.size();
 	}
 }
 
