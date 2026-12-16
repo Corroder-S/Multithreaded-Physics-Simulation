@@ -21,6 +21,8 @@ public:
 	void Solve(const vector<Contact>& _contacts, vector<Body>& _bodies, int _iterations, ThreadPool& _pool);
 
 private:
+	static constexpr int ChunkSize = 128;
+
 	struct SolverBody
 	{
 		sf::Vector2f velocity;
@@ -31,11 +33,21 @@ private:
 	{
 		atomic<int> nextIndex{ 0 };
 		atomic<int> arrived{ 0 };
+
+		void Reset()
+		{
+			nextIndex.store(0, memory_order_relaxed);
+			arrived.store(0, memory_order_relaxed);
+		}
+
+		void ArriveAndWait(int _totalThreads);
 	};
 
 	void BuildColoredContacts(const vector<Contact>& _contacts, const vector<Body>& _bodies);
 	void SolveMono(int _iterations);
 	void SolveMulti(int _iterations, ThreadPool& _pool);
+	void SolveColor(int _color, StepSync& _sync);
+	void SolveRange(int _begin, int _end);
 	void SolveContact(Contact& _contact);
 	void EnsureStepSyncs(int _totalSteps);
 
