@@ -17,7 +17,7 @@ using namespace std;
 
 /*
 * ============================================================
-* SUJET 3 - PHYSIQUE : LE MONDE (MONO-THREAD)
+* SUJET 3 - PHYSIQUE : LE MONDE (MONO-THREAD et MULTI-THREAD)
 * ============================================================
 *
 * Des milliers de balles tombent d'un silo (à gauche) à travers une forêt de picots et s'entassent au fond.
