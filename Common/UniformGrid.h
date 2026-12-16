@@ -25,9 +25,11 @@ using namespace std;
 class UniformGrid
 {
 public:
-	void Configure(const float _width, const float _height, const float _cellSize)
+	void Configure(const float _width, const float _height, const float _startX, const float _startY, const float _cellSize)
 	{
 		cellSize = _cellSize;
+		originX = static_cast<int>(floor(_startX / cellSize));
+		originY = static_cast<int>(floor(_startY / cellSize));
 		cellsX = static_cast<int>(ceil(_width / cellSize));
 		cellsY = static_cast<int>(ceil(_height / cellSize));
 		cellStart.assign(static_cast<size_t>(cellsX) * cellsY + 1, 0);
@@ -36,8 +38,8 @@ public:
 
 	int CellIndex(const sf::Vector2f _position) const
 	{
-		const int _x = clamp(static_cast<int>(_position.x / cellSize), 0, cellsX - 1);
-		const int _y = clamp(static_cast<int>(_position.y / cellSize), 0, cellsY - 1);
+		const int _x = clamp(static_cast<int>(_position.x / cellSize) - originX, 0, cellsX - 1);
+		const int _y = clamp(static_cast<int>(_position.y / cellSize) - originY, 0, cellsY - 1);
 		return _y * cellsX + _x;
 	}
 
@@ -136,6 +138,8 @@ private:
 	float cellSize = 1.0f;
 	int cellsX = 0;
 	int cellsY = 0;
+	int originX = 0;
+	int originY = 0;
 	vector<int> cellOfItem;
 	vector<int> cellStart;
 	vector<int> cellFill;
