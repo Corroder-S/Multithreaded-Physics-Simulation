@@ -13,6 +13,20 @@ namespace
 	}
 }
 
+void ContactSolver::StepSync::ArriveAndWait(const int _totalThreads)
+{
+	arrived.fetch_add(1, memory_order_release);
+
+	int _spins = 0;
+	while (arrived.load(memory_order_acquire) < _totalThreads)
+	{
+		if (++_spins > 64)
+		{
+			this_thread::yield();
+		}
+	}
+}
+
 void ContactSolver::Solve(const vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations, ThreadPool& _pool)
 {
 	if (_contacts.empty() || _iterations <= 0)
@@ -52,10 +66,7 @@ void ContactSolver::SolveMono(const int _iterations)
 	const int _contactCount = static_cast<int>(coloredContacts.size());
 	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
 	{
-		for (int _i = 0; _i < _contactCount; ++_i)
-		{
-			SolveContact(coloredContacts[_i]);
-		}
+		SolveRange(0, _contactCount);
 	}
 }
 
@@ -68,8 +79,7 @@ void ContactSolver::SolveMulti(const int _iterations, ThreadPool& _pool)
 		_maxColorSize = max(_maxColorSize, colorOffsets[_c + 1] - colorOffsets[_c]);
 	}
 
-	constexpr int _chunkSize = 128;
-	const int _totalThreads = min(_pool.GetThreadCount(), (_maxColorSize + _chunkSize - 1) / _chunkSize);
+	const int _totalThreads = min(_pool.GetThreadCount(), (_maxColorSize + ChunkSize - 1) / ChunkSize);
 	if (_totalThreads <= 1)
 	{
 		SolveMono(_iterations);
@@ -80,8 +90,7 @@ void ContactSolver::SolveMulti(const int _iterations, ThreadPool& _pool)
 	EnsureStepSyncs(_totalSteps);
 	for (int _s = 0; _s < _totalSteps; ++_s)
 	{
-		stepSyncs[_s].nextIndex.store(0, memory_order_relaxed);
-		stepSyncs[_s].arrived.store(0, memory_order_relaxed);
+		stepSyncs[_s].Reset();
 	}
 
 	auto _workerLoop = [this, _iterations, _colorCount, _totalThreads]()
@@ -91,50 +100,9 @@ void ContactSolver::SolveMulti(const int _iterations, ThreadPool& _pool)
 			{
 				for (int _c = 0; _c < _colorCount; ++_c, ++_step)
 				{
-					const int _begin = colorOffsets[_c];
-					const int _end = colorOffsets[_c + 1];
-					const int _count = _end - _begin;
-
-					if (_count > 0)
-					{
-						if (_c >= 64)
-						{
-							if (stepSyncs[_step].nextIndex.fetch_add(1, memory_order_relaxed) == 0)
-							{
-								for (int _i = _begin; _i < _end; ++_i)
-								{
-									SolveContact(coloredContacts[_i]);
-								}
-							}
-						}
-						else
-						{
-							while (true)
-							{
-								const int _offset = stepSyncs[_step].nextIndex.fetch_add(_chunkSize, memory_order_relaxed);
-								if (_offset >= _count)
-								{
-									break;
-								}
-								const int _chunkBegin = _begin + _offset;
-								const int _chunkEnd = min(_end, _chunkBegin + _chunkSize);
-								for (int _i = _chunkBegin; _i < _chunkEnd; ++_i)
-								{
-									SolveContact(coloredContacts[_i]);
-								}
-							}
-						}
-					}
-
-					stepSyncs[_step].arrived.fetch_add(1, memory_order_release);
-					int _spins = 0;
-					while (stepSyncs[_step].arrived.load(memory_order_acquire) < _totalThreads)
-					{
-						if (++_spins > 64)
-						{
-							this_thread::yield();
-						}
-					}
+					StepSync& _sync = stepSyncs[_step];
+					SolveColor(_c, _sync);
+					_sync.ArriveAndWait(_totalThreads);
 				}
 			}
 		};
@@ -145,6 +113,47 @@ void ContactSolver::SolveMulti(const int _iterations, ThreadPool& _pool)
 	}
 	_workerLoop();
 	_pool.WaitIdle();
+}
+
+void ContactSolver::SolveColor(const int _color, StepSync& _sync)
+{
+	const int _begin = colorOffsets[_color];
+	const int _end = colorOffsets[_color + 1];
+	const int _count = _end - _begin;
+	if (_count <= 0)
+	{
+		return;
+	}
+
+	/* Au-delà de 64 couleurs (masque uint64_t saturé), un seul thread résout la couleur pour éviter tout conflit */
+	if (_color >= 64)
+	{
+		if (_sync.nextIndex.fetch_add(1, memory_order_relaxed) == 0)
+		{
+			SolveRange(_begin, _end);
+		}
+		return;
+	}
+
+	while (true)
+	{
+		const int _offset = _sync.nextIndex.fetch_add(ChunkSize, memory_order_relaxed);
+		if (_offset >= _count)
+		{
+			break;
+		}
+
+		const int _chunkBegin = _begin + _offset;
+		SolveRange(_chunkBegin, min(_end, _chunkBegin + ChunkSize));
+	}
+}
+
+void ContactSolver::SolveRange(const int _begin, const int _end)
+{
+	for (int _i = _begin; _i < _end; ++_i)
+	{
+		SolveContact(coloredContacts[_i]);
+	}
 }
 
 void ContactSolver::EnsureStepSyncs(const int _totalSteps)
