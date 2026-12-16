@@ -126,67 +126,80 @@ Bilan sur le PC de l'école (1 thread) :
 - BroadPhase : 20.04 ms -> 18.43 ms (-8.1 %)
 - Frame médiane : 50.01 ms -> 35.18 ms (~28.4 fps, soit ~29.7 % d'amélioration globale)
 
-
-
 ## Optimisation Multithread
 
 ### Solveur (Sacha)
 
 Problème de départ :
 
-- Dans la résolution de contacts, plusieurs collisions touchent souvent la même balle. Si deux threads résolvent ces contacts en parallèle, ils modifient la même vitesse en même temps (data race) et l'ordre d'exécution change d'une frame à l'autre (--test échoue).
+- Dans la résolution des contacts, plusieurs collisions touchent souvent la même balle. Si deux threads résolvent ces contacts en même temps, ils modifient la même vitesse en parallèle (data race) et l'ordre change d'une frame à l'autre (`--test` échoue).
 
-- Mettre un std::mutex par contact ou par balle est hors de question : le coût de verrouillage dépasserait largement le calcul d'une impulsion.
+- Mettre un `std::mutex` par balle ou par contact est impossible : le verrou coûterait plus cher que le calcul lui-même.
 
-Coloration de graphe et layout mémoire :
+Coloration de graphe et mémoire :
 
-- En regroupant les contacts par couleurs avant la résolution, deux contacts d'une même couleur ne partagent jamais la même balle mobile. On peut donc paralléliser librement à l'intérieur d'une couleur sans aucun verrou sur les balles.
+- En triant les contacts par couleurs avant la boucle, deux contacts d'une même couleur ne touchent jamais la même balle mobile. On peut donc les résoudre en parallèle sans aucun verrou.
 
-- Par contre, d'une couleur à l'autre, on retombe sur les mêmes balles : il faut obligatoirement attendre que tous les threads aient fini la couleur c avant d'attaquer la couleur c+1.
+- Par contre, entre deux couleurs, on retombe sur les mêmes balles : il faut attendre que tous les threads aient fini la couleur `c` avant de passer à `c+1`.
 
-- Pour éviter d'avoir tout l'objet Body dans la boucle critique, les vitesses et masses inverses sont copiées dans un SolverBody de 12 octets, et les contacts sont rangés à plat par couleur (coloredContacts + colorOffsets). Moins d'indirections, meilleur usage du cache L1.
+- Pour éviter de trimballer tout l'objet `Body` (48 octets) dans la boucle, on copie juste les vitesses et masses inverses dans un `SolverBody` de 12 octets, et on range les contacts à la suite par couleur (`coloredContacts` + `colorOffsets`) pour lire en continu dans le cache.
 
-Pourquoi ne pas avoir utilisé ParallelFor dans le solveur :
+Pourquoi pas `ParallelFor` dans le solveur :
 
-- Avec 10 itérations et environ 6 à 8 couleurs, on atteint ~80 points de synchronisation par sous-pas (plus de 300 par frame).
+- Avec 10 itérations et environ 6 à 8 couleurs, on a ~80 attentes par sous-pas (plus de 300 par frame).
 
-- Relancer ParallelFor à chaque couleur voudrait dire verrouiller la file du ThreadPool, réveiller les workers et les rendormir 80 fois de suite pour des calculs qui durent parfois quelques microsecondes. L'overhead système mangerait le gain.
+- Relancer `ParallelFor` à chaque couleur voudrait dire verrouiller la file du `ThreadPool`, réveiller les workers et les rendormir 80 fois pour des calculs qui durent parfois quelques microsecondes. Ça coûterait trop cher.
 
-- SolveMulti soumet donc la boucle des workers une seule fois au pool (et le thread principal participe aussi), puis tout se synchronise en espace utilisateur.
+- Du coup, `SolveMulti` lance les workers une seule fois pour tout le sous-pas (le thread principal bosse aussi), et les threads se synchronisent tout seuls entre eux.
 
-Distribution des paquets et barrière (StepSync) :
+Paquets de contacts et barrière (`StepSync`) :
 
-- Au sein d'une couleur, les threads piochent dynamiquement des tranches de 128 contacts via `nextIndex.fetch_add(128, memory_order_relaxed)`. Si un thread est ralenti par Windows ou tombe sur des contacts plus coûteux, les autres prennent automatiquement les paquets restants.
+- Dans une couleur, les threads piochent des paquets de 128 contacts au fur et à mesure avec `nextIndex.fetch_add(128, memory_order_relaxed)`. Si un thread se fait ralentir par Windows, les autres prennent la suite automatiquement.
 
-- À la fin d'une couleur, chaque thread signale sa fin avec `arrived.fetch_add(1, memory_order_release)` (ce qui garantit que ses écritures de vitesses sont visibles) et attend dans un while avec `load(memory_order_acquire)`.
+- À la fin d'une couleur, chaque thread fait `arrived.fetch_add(1, memory_order_release)` (pour que les autres voient bien ses modifs de vitesses) et attend dans une boucle avec `load(memory_order_acquire)`.
 
-- Pour l'attente, un compteur _spins laisse le thread vérifier immédiatement pendant 64 tours (utile quand l'écart n'est que de quelques nanosecondes), puis passe à std::this_thread::yield() pour éviter de monopoliser le cœur CPU si un thread tarde.
+- Dans cette boucle, il vérifie en boucle active pendant 64 tours (si l'écart n'est que de quelques nanosecondes, il repart direct), puis il fait `std::this_thread::yield()` pour pas bloquer le CPU si un thread est en retard.
 
-- Chaque couple (itération, couleur) a sa propre entrée dans stepSyncs, donc pas besoin de remettre les compteurs à zéro entre deux couleurs.
+- Chaque couple `(itération, couleur)` a sa propre case dans `stepSyncs`, donc pas besoin de remettre les compteurs à zéro entre deux couleurs.
 
-Déterminisme et limites observées :
+Pourquoi pas `std::barrier` :
 
-- Déterminisme (--test) : SolveMono et SolveMulti suivent exactement la même structure (mêmes couleurs, même ordre d'itérations). Comme les balles d'une même couleur sont indépendantes, l'ordre dans lequel les threads traitent les paquets de 128 n'a aucun impact sur le résultat final — le checksum reste identique au bit près.
+- Techniquement `std::barrier` marcherait et passerait `--test`, mais on perdrait en perfs (surtout à 8 threads) et ce serait plus galère à gérer :
 
-- Queues de couleurs : les premières couleurs contiennent des milliers de contacts et occupent bien les 8 threads, mais les dernières couleurs (les quelques arêtes restantes du graphe) ont parfois moins de 128 contacts. Un seul thread prend l'unique paquet pendant que les 7 autres attendent à la barrière : ça explique pourquoi le speedup plafonne en montant à 8 threads.
+- Coût du réveil Windows : `std::barrier::arrive_and_wait()` endort vite les threads via l'OS (`WaitOnAddress`). Sur ~320 attentes par frame pour des calculs très courts, réveiller le thread via Windows coûte parfois plus cher que le calcul. Avec `StepSync`, les 64 tours d'attente active évitent ça.
 
-- Granularité des paquets : 128 contacts fonctionne bien, mais descendre à 64 pourrait réduire légèrement l'attente sur les couleurs moyennes ; en dessous (16 ou 32), on risque surtout de créer de la contention sur l'opération atomique fetch_add.
+- Nombre de threads variable : `std::barrier` bloque son nombre de threads à la création (on peut pas le réaugmenter sans détruire et recréer l'objet). Comme le nombre de threads utiles change d'une frame à l'autre selon le nombre de contacts (et avec Haut/Bas ou `--bench`), `ArriveAndWait(_totalThreads)` est beaucoup plus simple.
 
-- Coût de préparation : la coloration et la copie vers SolverBody restent séquentielles. Sur une scène avec très peu de contacts, le multithread n'apporte rien (voire coûte un peu plus cher), alors qu'il devient vraiment rentable dès que les 20 000 balles sont tassées.
-  
+- Mémoire : `std::barrier` ne peut pas se copier ni se mettre dans un `vector` directement, et il faut gérer `nextIndex` dans un autre tableau à côté. `StepSync` met `nextIndex` et `arrived` au même endroit, aligné sur 64 octets (`alignas(64)`) pour éviter le false sharing, avec une case par tour.
+
+Déterminisme et limites :
+
+- Déterminisme (`--test`) : `SolveMono` et `SolveMulti` font exactement la même chose (mêmes couleurs, même ordre d'itérations). Comme les balles d'une même couleur sont indépendantes, l'ordre dans lequel les threads prennent les paquets de 128 ne change rien au résultat — le checksum reste identique.
+
+- Fins de couleurs : les premières couleurs ont des milliers de contacts et occupent bien les 8 threads, mais les dernières couleurs (les quelques contacts restants du graphe) ont parfois moins de 128 contacts. Un seul thread prend le paquet pendant que les 7 autres attendent à la barrière : c'est pour ça que le gain plafonne à 8 threads.
+
+- Taille des paquets : 128 contacts marche bien. Descendre à 64 pourrait réduire un peu l'attente sur les couleurs moyennes, mais en dessous (16 ou 32), les threads risquent de se gêner sur le `fetch_add`.
+
+- Préparation séquentielle : la coloration et la copie vers `SolverBody` restent sur un seul thread. S'il y a très peu de balles, le multithread n'apporte rien, par contre dès que les 20 000 balles s'entassent ça devient rentable.
 
 ### BroadPhase (Léo)
 
 Problème de départ:
+
 - La BroadPhase fonctionne uniquement en mono thread, si on essaie de Multithreader le calcul et de séparer les élements du tableau en travaillant directement sur le tableau de pair, il y aura une data race, car les thread écrirons sur le même vecteur. 
 - Il faut que le multithread et le monothread ai les mêmes interactions avec des variables de départ identiques, donc il faut aussi que le vecteur de pair de la broadphase sur plusieurs thread soit le même que celui en monothread. 
 - La grille de position des balles(bodies) de la scène prend la taille maximale de l'écran. Il peut donc y avoir beaucoup de cellule vide qui peuvent etre traité dans le sort de la grille.
-Calcul localisé sur le thread puis synchronisé :
+  Calcul localisé sur le thread puis synchronisé :
 - Pour la partie parallélisée des threads, il faut écrire uniquement sur un vecteur localisé. Donc il faut que thread effectue les calculs et n'écris que sur son vecteur local, présent dans son scope. 
 - Pour synchroniser les threads une fois que tout les threads ont terminé on récupère les valeurs en sortie et on les intègres dans le vecteur de retour de la BroadPhase qui fait parti du thread principal.
-Ordonner les valeurs:
+  Ordonner les valeurs:
 - Il faut préserver l'ordre des valeurs de sortie, pour éviter que les thread ne place des valeurs avant d'autre thread dans le vecteur de retour de la BroadPhase, impliquant que la version monothread et la version multithread ne donnent pas le même résultat. 
 - Un vecteur de vecteurs est utilisé : l'index d'itération du vecteur principal correspond au batch, et chaque sous-vecteur contient les paires trouvées par ce batch. Les sous-vecteurs sont ensuite concaténés dans le vecteur de résultat de la BroadPhase.  
-Borner la grille aux positions des balles
-- Pour éviter un maximum que des zones de la grille soient vide et inutilisées et malgré tout pris en compte dans la build de celle ci, il faut simplement borner la construction de la grille en minimum a la position la plus basse d'une balle, et en maximum de grille la position la plus grande d'une balle.
-  
+  Borner la grille aux positions des balles
+- Pour éviter un maximum que des zones de la grille soient vides et inutilisées et malgré tout pris en compte dans le build de celle ci, on borne la construction de la grille en minimum a la position la plus basse d'une balle, et en maximum de grille la position la plus grande d'une balle.
+
+## Nettoyage et fin
+
+- Découpage de `ContactSolver` : on a sorti `StepSync::Reset()`, `StepSync::ArriveAndWait()`, `SolveColor()` et `SolveRange()`, et mis `ChunkSize = 128` en constante dans la classe. Ça change rien aux perfs en Release (tout est inliné par le compilateur), mais `SolveMulti` est beaucoup plus lisible.
+- Remise au propre des conventions sur tout le projet (`CollisionDetector`, `ContactSolver`, `PhysicsWorld`, `UniformGrid`) : membres en `camelCase` (`maxRow`, `maxCol`, `inverseCellSize`), paramètres et variables locales en `_camelCase` (`_firstMoving`, `_localPairs`, etc.), `FindPairs(...) const`, et suppression du code mort.
+- Demain matin sur PC école en Release : lancer `--bench` (1, 2, 4, 8 threads) pour récupérer le `.csv` final et prendre la capture Perfetto (touche `T`) pour le rapport.
