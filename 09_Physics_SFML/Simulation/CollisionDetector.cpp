@@ -62,8 +62,8 @@ void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_m
 	const int _bodyCount = static_cast<int>(_bodies.size());
 	broadBodies.resize(_bodyCount);
 
-	float maxGridPosX, maxGridPosY = 0;
-	float minGridPosX, minGridPosY = numeric_limits<float>::max();
+	float maxGridPosX = 0, maxGridPosY = 0;
+	float minGridPosX = numeric_limits<float>::max(), minGridPosY = numeric_limits<float>::max();
 	for (int _i = 0; _i < _bodyCount; ++_i)
 	{
 		broadBodies[_i] = { _bodies[_i].position.x, _bodies[_i].position.y, _bodies[_i].radius };
@@ -81,16 +81,25 @@ void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_m
 
 	pairs.clear();
 
-	const int batchSize = 150 ;
+	const int batchSize = 256 ;
 	const int batchCount = (_bodyCount + batchSize - 1) / batchSize;
 	vector<vector<Pair>> localPairs(batchCount);
 	pool.ParallelFor(_bodyCount, batchSize, [this, first_moving, &localPairs](int batch, int begin, int end)
 	{
 		localPairs[batch] = FindPairs(begin, end, first_moving);
 	});
+
+	size_t localPairsSize = 0;
+	for (auto &local : localPairs)
+	{
+		localPairsSize += local.size();
+	}
+	pairs.resize(localPairsSize);
+	size_t offset = 0;
 	for (const auto& local : localPairs)
 	{
-		pairs.insert(pairs.end(), local.begin(), local.end());
+		memcpy(pairs.data() + offset, local.data(), local.size() * sizeof(Pair));
+		offset += local.size();
 	}
 }
 
