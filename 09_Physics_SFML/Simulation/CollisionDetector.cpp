@@ -67,10 +67,10 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 	for (int _i = 0; _i < _bodyCount; ++_i)
 	{
 		broadBodies[_i] = { _bodies[_i].position.x, _bodies[_i].position.y, _bodies[_i].radius };
-		minGridPosX = min(minGridPosX, _bodies[_i].position.x - _bodies[_i].radius);
-		maxGridPosX = max(maxGridPosX, _bodies[_i].position.x + _bodies[_i].radius);
-		minGridPosY = min(minGridPosY, _bodies[_i].position.y - _bodies[_i].radius);
-		maxGridPosY = max(maxGridPosY, _bodies[_i].position.y + _bodies[_i].radius);
+		_minGridPosX = min(_minGridPosX, _bodies[_i].position.x - _bodies[_i].radius);
+		_maxGridPosX = max(_maxGridPosX, _bodies[_i].position.x + _bodies[_i].radius);
+		_minGridPosY = min(_minGridPosY, _bodies[_i].position.y - _bodies[_i].radius);
+		_maxGridPosY = max(_maxGridPosY, _bodies[_i].position.y + _bodies[_i].radius);	
 	}
 
 	grid.Configure(_maxGridPosX - _minGridPosX, _maxGridPosY - _minGridPosY, _minGridPosX, _minGridPosY, 2.0f * max(settings.maxRadius, settings.pegRadius));
