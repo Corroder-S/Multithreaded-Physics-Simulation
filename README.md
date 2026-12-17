@@ -1,4 +1,4 @@
-# Multithreaded Physics Simulation (S1P5 - Sujet 3)
+﻿# Multithreaded Physics Simulation (S1P5 - Sujet 3)
 
 Moteur physique 2D à impulsions (C++20 / SFML 3) parallélisé sur CPU - **Sacha & Léo** (GTech 3).
 
@@ -33,4 +33,4 @@ Au lancement sans argument, un menu console propose les 4 modes (aussi disponibl
 
 ## Record au Défi (60 FPS)
 
-- **Score :** `[A_COMPLETER]` balles maintenues à 60 FPS en Release.
+- **Score :** `22909` balles maintenues à 60 FPS en Release.
