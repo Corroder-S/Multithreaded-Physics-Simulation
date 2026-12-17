@@ -57,13 +57,13 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 	}
 }
 
-void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_moving, ThreadPool& pool)
+void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _pool)
 {
 	const int _bodyCount = static_cast<int>(_bodies.size());
 	broadBodies.resize(_bodyCount);
 
-	float maxGridPosX = 0, maxGridPosY = 0;
-	float minGridPosX = numeric_limits<float>::max(), minGridPosY = numeric_limits<float>::max();
+	float _maxGridPosX = 0, _maxGridPosY = 0;
+	float _minGridPosX = numeric_limits<float>::max(), _minGridPosY = numeric_limits<float>::max();
 	for (int _i = 0; _i < _bodyCount; ++_i)
 	{
 		broadBodies[_i] = { _bodies[_i].position.x, _bodies[_i].position.y, _bodies[_i].radius };
@@ -73,40 +73,40 @@ void CollisionDetector::BroadPhase(const vector<Body> &_bodies,const int first_m
 		maxGridPosY = max(maxGridPosY, _bodies[_i].position.y + _bodies[_i].radius);
 	}
 
-	grid.Configure(maxGridPosX - minGridPosX, maxGridPosY - minGridPosY, minGridPosX, minGridPosY, 2.0f * max(settings.maxRadius, settings.pegRadius));
+	grid.Configure(_maxGridPosX - _minGridPosX, _maxGridPosY - _minGridPosY, _minGridPosX, _minGridPosY, 2.0f * max(settings.maxRadius, settings.pegRadius));
 	grid.Build(_bodyCount, [this](const int _index) { return sf::Vector2f(broadBodies[_index].x, broadBodies[_index].y); });
 
-	_maxRow = grid.GetRowCount() - 1;
-	_maxCol = grid.GetColumnCount() - 1;
+	maxRow = grid.GetRowCount() - 1;
+	maxCol = grid.GetColumnCount() - 1;
 
 	pairs.clear();
 
-	const int batchSize = 256 ;
-	const int batchCount = (_bodyCount + batchSize - 1) / batchSize;
-	vector<vector<Pair>> localPairs(batchCount);
-	pool.ParallelFor(_bodyCount, batchSize, [this, first_moving, &localPairs](int batch, int begin, int end)
-	{
-		localPairs[batch] = FindPairs(begin, end, first_moving);
-	});
+	const int _batchSize = 256;
+	const int _batchCount = (_bodyCount + _batchSize - 1) / _batchSize;
+	vector<vector<Pair>> _localPairs(_batchCount);
+	_pool.ParallelFor(_bodyCount, _batchSize, [this, _firstMoving, &_localPairs](int _batch, int _begin, int _end)
+		{
+			_localPairs[_batch] = FindPairs(_begin, _end, _firstMoving);
+		});
 
-	size_t localPairsSize = 0;
-	for (auto &local : localPairs)
+	size_t _localPairsSize = 0;
+	for (auto& _local : _localPairs)
 	{
-		localPairsSize += local.size();
+		_localPairsSize += _local.size();
 	}
-	pairs.resize(localPairsSize);
-	size_t offset = 0;
-	for (const auto& local : localPairs)
+	pairs.resize(_localPairsSize);
+	size_t _offset = 0;
+	for (const auto& _local : _localPairs)
 	{
-		memcpy(pairs.data() + offset, local.data(), local.size() * sizeof(Pair));
-		offset += local.size();
+		memcpy(pairs.data() + _offset, _local.data(), _local.size() * sizeof(Pair));
+		_offset += _local.size();
 	}
 }
 
-vector<Pair> CollisionDetector::FindPairs(const int IndexStart, const int IndexEnd, const int firstMoving)
+vector<Pair> CollisionDetector::FindPairs(const int _indexStart, const int _indexEnd, const int _firstMoving) const
 {
-	std::vector<Pair> localPairs;
-	for (int _index = IndexStart; _index < IndexEnd; ++_index)
+	std::vector<Pair> _localPairs;
+	for (int _index = _indexStart; _index < _indexEnd; ++_index)
 	{
 		const float _bx = broadBodies[_index].x;
 		const float _by = broadBodies[_index].y;
@@ -116,22 +116,22 @@ vector<Pair> CollisionDetector::FindPairs(const int IndexStart, const int IndexE
 		const int _cellX = grid.CellX(_cellIndex);
 		const int _cellY = grid.CellY(_cellIndex);
 
-		const int _yEnd = min(_cellY + 1, _maxRow);
+		const int _yEnd = min(_cellY + 1, maxRow);
 		const int _xStart = max(_cellX - 1, 0);
-		const int _xEnd = min(_cellX + 1, _maxCol);
-		const unsigned int _movingRange = static_cast<unsigned int>(_index - firstMoving);
+		const int _xEnd = min(_cellX + 1, maxCol);
+		const unsigned int _movingRange = static_cast<unsigned int>(_index - _firstMoving);
 
 		for (int _y = max(_cellY - 1, 0); _y <= _yEnd; ++_y)
 		{
-			const int _CellAtY = _y * grid.GetColumnCount();
+			const int _cellAtY = _y * grid.GetColumnCount();
 			for (int _x = _xStart; _x <= _xEnd; ++_x)
 			{
-				const int _cell = _CellAtY + _x;
+				const int _cell = _cellAtY + _x;
 				const int _slotEnd = grid.CellEnd(_cell);
 				for (int _slot = grid.CellBegin(_cell); _slot < _slotEnd; ++_slot)
 				{
 					const int _other = grid.ItemAt(_slot);
-					if (static_cast<unsigned int>(_other - firstMoving) <= _movingRange)
+					if (static_cast<unsigned int>(_other - _firstMoving) <= _movingRange)
 					{
 						continue;
 					}
@@ -140,11 +140,11 @@ vector<Pair> CollisionDetector::FindPairs(const int IndexStart, const int IndexE
 					const float _reach = _br + _otherBody.radius;
 					if (abs(_bx - _otherBody.x) < _reach && abs(_by - _otherBody.y) < _reach)
 					{
-						localPairs.push_back({ _index, _other });
+						_localPairs.push_back({ _index, _other });
 					}
 				}
 			}
 		}
 	}
-	return localPairs;
+	return _localPairs;
 }

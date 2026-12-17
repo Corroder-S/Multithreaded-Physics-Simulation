@@ -2,9 +2,9 @@
 
 #include <vector>
 
+#include "Common/ThreadPool.h"
 #include "Common/UniformGrid.h"
 #include "PhysicsTypes.h"
-#include "Common/ThreadPool.h"
 
 using namespace std;
 
@@ -19,9 +19,8 @@ public:
 	explicit CollisionDetector(const PhysicsSettings& _settings);
 
 	/* _firstMoving : les corps d'avant sont fixes (les picots) et ne cherchent pas de paires eux-mêmes */
-	void BroadPhase(const vector<Body>& _bodies, int first_moving, ThreadPool& pool);
+	void BroadPhase(const vector<Body>& _bodies, int _firstMoving, ThreadPool& _pool);
 	void NarrowPhase(const vector<Body>& _bodies, float _subDeltaTime, ThreadPool& _pool);
-
 
 	vector<Contact>& GetContacts()
 	{
@@ -34,26 +33,21 @@ public:
 	}
 
 private:
-
-	const PhysicsSettings& settings;
-	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
-	vector<Pair> pairs;
-	vector<int> pairsBatchIndex;
-	vector<Contact> contacts;
-
-
 	struct BroadBody
 	{
 		float x = 0.0f;
 		float y = 0.0f;
 		float radius = 0.0f;
 	};
-	std::vector<BroadBody> broadBodies;
 
-	int _maxRow = 0;
-	int _maxCol = 0;
+	vector<Pair> FindPairs(int _indexStart, int _indexEnd, int _firstMoving) const;
 
-private:
-	vector<Pair> FindPairs(int IndexStart, int IndexEnd, int firstMoving);
+	const PhysicsSettings& settings;
+	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
+	vector<Pair> pairs;
+	vector<Contact> contacts;
+	vector<BroadBody> broadBodies;
 
+	int maxRow = 0;
+	int maxCol = 0;
 };
