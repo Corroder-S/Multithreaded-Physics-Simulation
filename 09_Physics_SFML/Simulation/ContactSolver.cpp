@@ -43,14 +43,7 @@ void ContactSolver::Solve(const vector<Contact>& _contacts, vector<Body>& _bodie
 		solverBodies[_i] = { _bodies[_i].velocity, _bodies[_i].inverseMass };
 	}
 
-	if (_pool.GetThreadCount() > 0)
-	{
-		SolveMulti(_iterations, _pool);
-	}
-	else
-	{
-		SolveMono(_iterations);
-	}
+	SolveMulti(_iterations, _pool);
 
 	for (size_t _i = 0; _i < _bodyCount; ++_i)
 	{
@@ -61,14 +54,6 @@ void ContactSolver::Solve(const vector<Contact>& _contacts, vector<Body>& _bodie
 	}
 }
 
-void ContactSolver::SolveMono(const int _iterations)
-{
-	const int _contactCount = static_cast<int>(coloredContacts.size());
-	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
-	{
-		SolveRange(0, _contactCount);
-	}
-}
 
 void ContactSolver::SolveMulti(const int _iterations, ThreadPool& _pool)
 {
@@ -78,11 +63,14 @@ void ContactSolver::SolveMulti(const int _iterations, ThreadPool& _pool)
 	{
 		_maxColorSize = max(_maxColorSize, colorOffsets[_c + 1] - colorOffsets[_c]);
 	}
-
 	const int _totalThreads = min(_pool.GetThreadCount(), (_maxColorSize + ChunkSize - 1) / ChunkSize);
 	if (_totalThreads <= 1)
 	{
-		SolveMono(_iterations);
+		const int _contactCount = static_cast<int>(coloredContacts.size());
+		for (int _iteration = 0; _iteration < _iterations; ++_iteration)
+		{
+			SolveRange(0, _contactCount);
+		}
 		return;
 	}
 

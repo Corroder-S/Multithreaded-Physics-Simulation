@@ -60,28 +60,35 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _pool)
 {
 	const int _bodyCount = static_cast<int>(_bodies.size());
-	broadBodies.resize(_bodyCount);
 
 	float _maxGridPosX = 0, _maxGridPosY = 0;
 	float _minGridPosX = numeric_limits<float>::max(), _minGridPosY = numeric_limits<float>::max();
 	for (int _i = 0; _i < _bodyCount; ++_i)
 	{
-		broadBodies[_i] = { _bodies[_i].position.x, _bodies[_i].position.y, _bodies[_i].radius };
 		_minGridPosX = min(_minGridPosX, _bodies[_i].position.x - _bodies[_i].radius);
 		_maxGridPosX = max(_maxGridPosX, _bodies[_i].position.x + _bodies[_i].radius);
 		_minGridPosY = min(_minGridPosY, _bodies[_i].position.y - _bodies[_i].radius);
-		_maxGridPosY = max(_maxGridPosY, _bodies[_i].position.y + _bodies[_i].radius);	
+		_maxGridPosY = max(_maxGridPosY, _bodies[_i].position.y + _bodies[_i].radius);
 	}
 
 	grid.Configure(_maxGridPosX - _minGridPosX, _maxGridPosY - _minGridPosY, _minGridPosX, _minGridPosY, 2.0f * max(settings.maxRadius, settings.pegRadius));
-	grid.Build(_bodyCount, [this](const int _index) { return sf::Vector2f(broadBodies[_index].x, broadBodies[_index].y); });
+	grid.Build(_bodyCount, [&](const int _index) { return sf::Vector2f(_bodies[_index].position.x, _bodies[_index].position.y); });
+
+	broadBodies.resize(_bodyCount);
+	for (int _i = 0; _i < _bodyCount; ++_i)
+	{
+		broadBodies[_i].x = _bodies[grid.ItemAt(_i)].position.x;
+		broadBodies[_i].y = _bodies[grid.ItemAt(_i)].position.y;
+		broadBodies[_i].radius = _bodies[grid.ItemAt(_i)].radius;
+	}
+
 
 	maxRow = grid.GetRowCount() - 1;
 	maxCol = grid.GetColumnCount() - 1;
 
 	pairs.clear();
 
-	const int _batchSize = 256;
+	const int _batchSize = 512;
 	const int _batchCount = (_bodyCount + _batchSize - 1) / _batchSize;
 	vector<vector<Pair>> _localPairs(_batchCount);
 	_pool.ParallelFor(_bodyCount, _batchSize, [this, _firstMoving, &_localPairs](int _batch, int _begin, int _end)
@@ -108,18 +115,19 @@ vector<Pair> CollisionDetector::FindPairs(const int _indexStart, const int _inde
 	std::vector<Pair> _localPairs;
 	for (int _index = _indexStart; _index < _indexEnd; ++_index)
 	{
+		int _original = grid.ItemAt(_index);
 		const float _bx = broadBodies[_index].x;
 		const float _by = broadBodies[_index].y;
 		const float _br = broadBodies[_index].radius;
 
-		const int _cellIndex = grid.CellOf(_index);
+		const int _cellIndex = grid.CellOf(_original);
 		const int _cellX = grid.CellX(_cellIndex);
 		const int _cellY = grid.CellY(_cellIndex);
 
 		const int _yEnd = min(_cellY + 1, maxRow);
 		const int _xStart = max(_cellX - 1, 0);
 		const int _xEnd = min(_cellX + 1, maxCol);
-		const unsigned int _movingRange = static_cast<unsigned int>(_index - _firstMoving);
+		const unsigned int _movingRange = static_cast<unsigned int>(_original - _firstMoving);
 
 		for (int _y = max(_cellY - 1, 0); _y <= _yEnd; ++_y)
 		{
@@ -136,11 +144,11 @@ vector<Pair> CollisionDetector::FindPairs(const int _indexStart, const int _inde
 						continue;
 					}
 
-					const BroadBody& _otherBody = broadBodies[_other];
+					const BroadBody& _otherBody = broadBodies[_slot];
 					const float _reach = _br + _otherBody.radius;
 					if (abs(_bx - _otherBody.x) < _reach && abs(_by - _otherBody.y) < _reach)
 					{
-						_localPairs.push_back({ _index, _other });
+						_localPairs.push_back({ _original, _other });
 					}
 				}
 			}

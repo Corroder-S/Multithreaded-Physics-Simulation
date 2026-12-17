@@ -44,7 +44,6 @@ private:
 	};
 
 	void BuildColoredContacts(const vector<Contact>& _contacts, const vector<Body>& _bodies);
-	void SolveMono(int _iterations);
 	void SolveMulti(int _iterations, ThreadPool& _pool);
 	void SolveColor(int _color, StepSync& _sync);
 	void SolveRange(int _begin, int _end);
