@@ -203,3 +203,28 @@ Problème de départ:
 - Découpage de `ContactSolver` : on a sorti `StepSync::Reset()`, `StepSync::ArriveAndWait()`, `SolveColor()` et `SolveRange()`, et mis `ChunkSize = 128` en constante dans la classe. Ça change rien aux perfs en Release (tout est inliné par le compilateur), mais `SolveMulti` est beaucoup plus lisible.
 - Remise au propre des conventions sur tout le projet (`CollisionDetector`, `ContactSolver`, `PhysicsWorld`, `UniformGrid`) : membres en `camelCase` (`maxRow`, `maxCol`, `inverseCellSize`), paramètres et variables locales en `_camelCase` (`_firstMoving`, `_localPairs`, etc.), `FindPairs(...) const`, et suppression du code mort.
 - Demain matin sur PC école en Release : lancer `--bench` (1, 2, 4, 8 threads) pour récupérer le `.csv` final et prendre la capture Perfetto (touche `T`) pour le rapport.
+
+
+
+###Résultats multithread (tableau final)
+
+| Threads | Integration | Broad Phase | Narrow Phase | Solveur | Frame med. | Gain |
+|:-------:|:-----------:|:-----------:|:------------:|:-------:|:----------:|:----:|
+| 1       | 0.25 ms     | 16.5 ms     | 1.3 ms       | 12.1 ms | 29.7 ms    | x1.0 |
+| 2       | 0.24 ms     | 8.9 ms      | 1.3 ms       | 9.4 ms  | 19.5 ms    | x1.5 |
+| 4       | 0.24 ms     | 4.5 ms      | 1.2 ms       | 5.5 ms  | 11.4 ms    | x2.6 |
+| 8       | 0.24 ms     | 2.8 ms      | 1.2 ms       | 4.2 ms  | 8.4 ms     | x3.5 |
+
+Bilan de 1 à 8 threads :
+
+- **Frame médiane** : `29.7 ms` (33.7 fps) → **`8.4 ms` (119.0 fps)** (`-71.7 %`, **x3.5** sur le tableau, exact `x3.54`) — largement sous les `16.67 ms` des 60 fps (`8.27 ms` de marge pour le rendu)
+- **Broad Phase** : `16.5 ms` → **`2.8 ms`** (`-83.0 %`, **x5.89**)
+- **Solveur** : `12.1 ms` → **`4.2 ms`** (`-65.3 %`, **x2.88**)
+- **Narrow Phase** : `1.3 ms` → **`1.2 ms`** (`-7.7 %`, **x1.08**, restée séquentielle)
+- **Integration** : `0.25 ms` → **`0.24 ms`** (`-4.0 %`, **x1.04**)
+- **Répartition à 8T** (sur `8.44 ms` cumulés, hors `Sommets`) : Solveur `49.8 %`, Broad Phase `33.2 %`, Narrow Phase `14.2 %`, Integration `2.8 %`
+
+### Challenge final (60 fps)
+
+- Mono (PC perso) : **~8 500 balles**
+- Multithread (PC école) : **~23 000 balles** (**x2.71**, `+171 %` à titre indicatif car deux machines différentes — le PC école étant pourtant x1.26 plus lent en mono : `50.01 ms` vs `39.53 ms`)
